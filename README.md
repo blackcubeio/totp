@@ -1,110 +1,49 @@
-Totp
-=======
+# blackcube/totp
 
-Installation
-------------
+Time-based one-time passwords of RFC 6238, with named keys and key derivation. One class, no framework and no
+dependency: the codes are those of an authenticator app, and the same key, settings and timestamp give the same code
+in the Node.js port, `@blackcube/totp`.
 
-If you use Packagist for installing packages, then you can update your composer.json like this :
+Documentation: [docs/](docs/index.md) for developers, [llm-doc/](llm-doc/index.md) for LLMs — both shipped in the
+package.
 
-``` json
-{
-    "require": {
-        "blackcube/totp": "*"
-    }
-}
+## Installation
+
+```bash
+composer require blackcube/totp
 ```
 
-Testing
--------
-
-To run the tests:
-
-``` bash
-composer install
-./vendor/bin/codecept build
-./vendor/bin/codecept run
-```
-
-To check coverage report:
-
-``` bash
-./vendor/bin/codecept run --coverage --coverage-html
-```
-
-Usage
------
-
-Totp class allows you to generate and verify TOTP codes.
-
-Generating TOTP Codes
-
-``` php
-use Blackcube\Totp\Totp;
-
-$totp = new Totp();
-$registerKey = 'JBSWY3DPEHPK3PXP'; // Base 32 encoded Key used to generate the TOTP codes
-$lostPasswordKey = 'JBSWY3DPEHPK3PXA'; // Base 32 encoded Key used to generate the TOTP codes for lost password service
-// Define a key for register service
-$totp->setKey('register', $registerKey);
-// Define a key for lost password service
-$totp->setKey('lostPassword', $lostPasswordKey);
-
-// we can force the time step (default is 30 seconds) and the window (default is 10)
-$totp->setWindow(10); // Allow codes to be valid for 10 time steps
-$totp->setStep(30); // Each time step is 30 seconds
-// codes are valid for 5 minutes in this case
-$registerTotpCode = $totp->generate('register'); // Generate a TOTP code for register service
-$lostPasswordTotpCode = $totp->generate('lostPassword'); // Generate a TOTP code for lost password service
-```
-
-Verifying TOTP Codes
+## Usage
 
 ```php
 use Blackcube\Totp\Totp;
 
-$totpChcecker = new Totp(
-    step: 30,
-    window: 10
-);
-$registerKey = 'JBSWY3DPEHPK3PXP'; // Base 32 encoded Key used to generate the TOTP codes
-$lostPasswordKey = 'JBSWY3DPEHPK3PXA'; // Base 32 encoded Key used to generate the TOTP codes for lost password service
-// Define a key for register service
-$totpChcecker->setKey('register', $registerKey);
-// Define a key for lost password service
-$totpChcecker->setKey('lostPassword', $lostPasswordKey);
+$totp = (new Totp())
+    ->setKey('JBSWY3DPEHPK3PXP')               // common key
+    ->setKey('GEZDGNBVGY3TQOJQ', 'login');     // key of 'login'
 
-// Verify the TOTP code for register service
-$isRegisterValid = $totp->verify('register', $registerTotpCode);
-// Verify the TOTP code for lost password service
-$isLostPasswordValid = $totp->verify('lostPassword', $lostPasswordTotpCode);
+$code = $totp->generate();                     // six digits, valid for this step
+$totp->validate($code);                        // true
+$totp->generate(keyIdentifier: 'login');       // the code of the key of 'login'
+$totp->generate('user-42');                    // a code derived for 'user-42', valid for no other parameter
 ```
 
-TOTP system can be configured with following setters:
+| Topic | | |
+|---|---|---|
+| Codes | `generate`, `validate`; the settings `window`, `step`, `length`, `algorithm` | [docs/codes.md](docs/codes.md) |
+| Keys | `setKey`, the common key, named keys, derived keys, `generateKey` | [docs/keys.md](docs/keys.md) |
 
-- Defining the window for code validity (default is 10)
-- `setWindow(int $window): void` 
-- Defining the time step in seconds (default is 30)
-- `setStep(int $step): void`
-- Defining code length (default is 6)
-- `setLength(int $length): void`
-- Defining the hashing algorithm (default is 'sha1')
-- `setAlgorithm(string $algorithm): void`
-- Defining the key for a specific service
-- `setKey(string $service, string $key): void`
+## Related packages
 
-Main methods are:
-- Generating a Base 32 key (160 bits)
-- `generateKey(): string`
-- Generating a TOTP code for a specific service (derivation parameter is used to derive keys)
-- `generate(string $service, ?string $derivationParam = null): string`
-- Validate a TOTP code for a specific service
-- `validate(string $service, string $code, ?string $derivationParam = null): bool`
+| Package | |
+|---|---|
+| [`@blackcube/totp`](https://www.npmjs.com/package/@blackcube/totp) ([GitHub](https://github.com/blackcubeio/nodejs-totp)) | the Node.js port |
 
-Contributing
-------------
+## Tests
 
-All code contributions - including those of people having commit access -
-must go through a pull request and approved by a core developer before being
-merged. This is to ensure proper review of all the code.
+`./vendor/bin/codecept run`: the vectors of RFC 6238 and the rules of the class, no mock. See
+[docs/installation.md](docs/installation.md).
 
-Fork the project, create a [feature branch ](http://nvie.com/posts/a-successful-git-branching-model/), and send us a pull request.
+## License
+
+BSD-3-Clause, see [LICENSE.md](LICENSE.md).
