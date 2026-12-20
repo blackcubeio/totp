@@ -41,7 +41,7 @@ class TotpTest extends \Codeception\Test\Unit
     public function testSetKey()
     {
         $key = 'JBSWY3DPEHPK3PXP';
-        $this->totp->setKey('test', $key);
+        $this->totp->setKey($key, 'test');
 
         // Should not throw exception
         $this->assertTrue(true);
@@ -52,7 +52,7 @@ class TotpTest extends \Codeception\Test\Unit
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("Key for identifier 'test' cannot be empty");
 
-        $this->totp->setKey('test', '');
+        $this->totp->setKey('', 'test');
     }
 
     public function testGenerateKey()
@@ -66,8 +66,8 @@ class TotpTest extends \Codeception\Test\Unit
 
     public function testGenerate()
     {
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
-        $token = $this->totp->generate('test');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
+        $token = $this->totp->generate(keyIdentifier: 'test');
 
         $this->assertIsString($token);
         $this->assertEquals(6, strlen($token)); // Default length
@@ -79,23 +79,23 @@ class TotpTest extends \Codeception\Test\Unit
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("Key not found for identifier 'unknown'");
 
-        $this->totp->generate('unknown');
+        $this->totp->generate(keyIdentifier: 'unknown');
     }
 
     public function testValidate()
     {
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
-        $token = $this->totp->generate('test');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
+        $token = $this->totp->generate(keyIdentifier: 'test');
 
         // Should validate the token we just generated
-        $this->assertTrue($this->totp->validate('test', $token));
+        $this->assertTrue($this->totp->validate($token, keyIdentifier: 'test'));
     }
 
     public function testValidateReturnsFalseForInvalidToken()
     {
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
-        $this->assertFalse($this->totp->validate('test', '000000'));
+        $this->assertFalse($this->totp->validate('000000', keyIdentifier: 'test'));
     }
 
     public function testValidateThrowsExceptionForUnknownKey()
@@ -103,15 +103,15 @@ class TotpTest extends \Codeception\Test\Unit
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("Key not found for identifier 'unknown'");
 
-        $this->totp->validate('unknown', '123456');
+        $this->totp->validate('123456', keyIdentifier: 'unknown');
     }
 
     public function testGenerateWithDerivationParam()
     {
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
-        $token1 = $this->totp->generate('test', 'param1');
-        $token2 = $this->totp->generate('test', 'param2');
+        $token1 = $this->totp->generate('param1', keyIdentifier: 'test');
+        $token2 = $this->totp->generate('param2', keyIdentifier: 'test');
 
         // Different derivation params should produce different tokens
         $this->assertNotEquals($token1, $token2);
@@ -119,47 +119,47 @@ class TotpTest extends \Codeception\Test\Unit
 
     public function testValidateWithDerivationParam()
     {
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
-        $token = $this->totp->generate('test', 'param1');
+        $token = $this->totp->generate('param1', keyIdentifier: 'test');
 
         // Should validate with same derivation param
-        $this->assertTrue($this->totp->validate('test', $token, 'param1'));
+        $this->assertTrue($this->totp->validate($token, 'param1', keyIdentifier: 'test'));
 
         // Should not validate with different derivation param
-        $this->assertFalse($this->totp->validate('test', $token, 'param2'));
+        $this->assertFalse($this->totp->validate($token, 'param2', keyIdentifier: 'test'));
     }
 
     public function testSetWindow()
     {
         $this->totp->setWindow(2);
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
-        $token = $this->totp->generate('test');
-        $this->assertTrue($this->totp->validate('test', $token));
+        $token = $this->totp->generate(keyIdentifier: 'test');
+        $this->assertTrue($this->totp->validate($token, keyIdentifier: 'test'));
     }
 
     public function testSetStep()
     {
         $this->totp->setStep(60);
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
-        $token = $this->totp->generate('test');
-        $this->assertTrue($this->totp->validate('test', $token));
+        $token = $this->totp->generate(keyIdentifier: 'test');
+        $this->assertTrue($this->totp->validate($token, keyIdentifier: 'test'));
     }
 
     public function testSetAlgorithm()
     {
         $this->totp->setAlgorithm('sha256');
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
-        $token = $this->totp->generate('test');
-        $this->assertTrue($this->totp->validate('test', $token));
+        $token = $this->totp->generate(keyIdentifier: 'test');
+        $this->assertTrue($this->totp->validate($token, keyIdentifier: 'test'));
     }
 
     public function testDifferentLengths()
     {
-        $this->totp->setKey('test', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
 
         // Six is the floor of RFC 4226 section 5.3, ten the ceiling where the
         // modulus still fits a 64-bit integer.
@@ -171,10 +171,10 @@ class TotpTest extends \Codeception\Test\Unit
 
         foreach ($lengths as $length) {
             $this->totp->setLength($length);
-            $token = $this->totp->generate('test');
+            $token = $this->totp->generate(keyIdentifier: 'test');
 
             $this->assertEquals($length, strlen($token));
-            $this->assertTrue($this->totp->validate('test', $token));
+            $this->assertTrue($this->totp->validate($token, keyIdentifier: 'test'));
         }
     }
 
@@ -276,10 +276,10 @@ class TotpTest extends \Codeception\Test\Unit
         string $expected
     ) {
         $totp = new Totp(window: 0, step: 30, length: 8, algorithm: $algorithm);
-        $totp->setKey('rfc', $key);
+        $totp->setKey($key, 'rfc');
 
-        $this->assertEquals($expected, $totp->generate('rfc', null, $timestamp));
-        $this->assertTrue($totp->validate('rfc', $expected, null, $timestamp));
+        $this->assertEquals($expected, $totp->generate(null, $timestamp, 'rfc'));
+        $this->assertTrue($totp->validate($expected, null, $timestamp, 'rfc'));
     }
 
     public function testWindowDefaultsToOneStep()
@@ -300,7 +300,7 @@ class TotpTest extends \Codeception\Test\Unit
 
         // Such a key used to decode to zero byte, and every account holding
         // one produced the very same code.
-        $this->totp->setKey('test', '!!!!');
+        $this->totp->setKey('!!!!', 'test');
     }
 
     public function testSetKeyRejectsAKeyWithStrayCharacters()
@@ -308,18 +308,18 @@ class TotpTest extends \Codeception\Test\Unit
         $this->expectException(\InvalidArgumentException::class);
 
         // This one used to decode exactly like 'JBSWY3DPEHPK3PXP'.
-        $this->totp->setKey('test', 'JBSWY3DP!!!EHPK3PXP');
+        $this->totp->setKey('JBSWY3DP!!!EHPK3PXP', 'test');
     }
 
     public function testSetKeyAcceptsSpacesAndPadding()
     {
         // What an authenticator app displays, and the padding of RFC 4648.
-        $this->totp->setKey('spaced', 'jbsw y3dp ehpk 3pxp=');
-        $this->totp->setKey('plain', 'JBSWY3DPEHPK3PXP');
+        $this->totp->setKey('jbsw y3dp ehpk 3pxp=', 'spaced');
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'plain');
 
         $this->assertEquals(
-            $this->totp->generate('plain'),
-            $this->totp->generate('spaced')
+            $this->totp->generate(keyIdentifier: 'plain'),
+            $this->totp->generate(keyIdentifier: 'spaced')
         );
     }
 
@@ -327,9 +327,58 @@ class TotpTest extends \Codeception\Test\Unit
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        // A negative window empties the validation loop: validate() would
-        // answer false to every token, its own included.
+        // A negative window leaves the current step out of the validation
+        // loop: validate() would answer false to the tokens it has just made.
         $this->totp->setWindow(-1);
+    }
+
+    public function testWindowReachesIntoThePastAndOneStepAhead()
+    {
+        // Window 3: the current step, the three before it, and the next one -
+        // five codes. A symmetric window would have accepted seven.
+        $totp = new Totp(window: 3, step: 30);
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'test');
+
+        $issuedAt = 1800000000;
+        $code = $totp->generate(null, $issuedAt, 'test');
+
+        // The code gets older: accepted for three more steps, then refused.
+        $this->assertTrue($totp->validate($code, null, $issuedAt, 'test'));
+        $this->assertTrue($totp->validate($code, null, $issuedAt + 90, 'test'));
+        $this->assertFalse($totp->validate($code, null, $issuedAt + 120, 'test'));
+
+        // The code comes from a clock running ahead: one step, never two.
+        $this->assertTrue($totp->validate($code, null, $issuedAt - 30, 'test'));
+        $this->assertFalse($totp->validate($code, null, $issuedAt - 60, 'test'));
+    }
+
+    public function testWindowOfZeroAcceptsTheCurrentStepAndTheNextOne()
+    {
+        $totp = new Totp(window: 0, step: 30);
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'test');
+
+        $issuedAt = 1800000000;
+        $code = $totp->generate(null, $issuedAt, 'test');
+
+        $this->assertTrue($totp->validate($code, null, $issuedAt, 'test'));
+        $this->assertTrue($totp->validate($code, null, $issuedAt - 30, 'test'));
+        $this->assertFalse($totp->validate($code, null, $issuedAt + 30, 'test'));
+        $this->assertFalse($totp->validate($code, null, $issuedAt - 60, 'test'));
+    }
+
+    public function testAFifteenMinuteCodeEndsWithinOneStep()
+    {
+        // Window 30 over a thirty-second step: fifteen minutes guaranteed, and
+        // the end is never more than one step late.
+        $totp = new Totp(window: 30, step: 30);
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'test');
+
+        $issuedAt = 1800000000;
+        $code = $totp->generate(null, $issuedAt, 'test');
+
+        $this->assertTrue($totp->validate($code, null, $issuedAt + 900, 'test'));
+        $this->assertTrue($totp->validate($code, null, $issuedAt + 929, 'test'));
+        $this->assertFalse($totp->validate($code, null, $issuedAt + 930, 'test'));
     }
 
     public function testSetLengthRejectsALengthOutOfRange()
@@ -354,19 +403,265 @@ class TotpTest extends \Codeception\Test\Unit
         $this->totp->setAlgorithm('nawak');
     }
 
+    public function testSetAlgorithmRejectsADigestTooShortForACode()
+    {
+        // The truncation reads four bytes from an offset of 0 to 15: with a
+        // digest of 16 bytes, md5 computed some codes with bytes that are not
+        // there. Every 128-bit algorithm PHP can key is refused.
+        $shortAlgorithms = [
+            'md2',
+            'md4',
+            'md5',
+            'ripemd128',
+            'tiger128,3',
+            'haval128,3',
+        ];
+
+        foreach ($shortAlgorithms as $shortAlgorithm) {
+            try {
+                $this->totp->setAlgorithm($shortAlgorithm);
+                $this->fail($shortAlgorithm . ' was accepted');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertEquals(
+                    'Hash algorithm "' . $shortAlgorithm . '" gives 16 bytes, a code needs 20.',
+                    $e->getMessage()
+                );
+            }
+        }
+    }
+
+    public function testConstructorRejectsADigestTooShortForACode()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Hash algorithm "md5" gives 16 bytes, a code needs 20.');
+
+        new Totp(algorithm: 'md5');
+    }
+
+    public function testSetAlgorithmAcceptsTheShortestDigestACodeCanBeReadIn()
+    {
+        // Twenty bytes is the floor: sha1, the algorithm of RFC 6238, has it.
+        $twentyByteAlgorithms = [
+            'sha1',
+            'ripemd160',
+        ];
+
+        foreach ($twentyByteAlgorithms as $twentyByteAlgorithm) {
+            $this->totp->setAlgorithm($twentyByteAlgorithm);
+            $this->totp->setKey('JBSWY3DPEHPK3PXP', 'test');
+
+            for ($stepIndex = 0; $stepIndex < 200; $stepIndex++) {
+                $timestamp = 1800000000 + $stepIndex * 30;
+                $token = $this->totp->generate(null, $timestamp, 'test');
+
+                $this->assertMatchesRegularExpression('/^\d{6}$/', $token);
+            }
+        }
+    }
+
+    public function testAGetterAnswersTheCommonSettingUnlessTheKeyHasItsOwn()
+    {
+        $totp = new Totp(window: 1, step: 30, length: 6, algorithm: 'sha1');
+        $totp->setWindow(30, 'captcha');
+        $totp->setStep(60, 'captcha');
+        $totp->setLength(8, 'captcha');
+        $totp->setAlgorithm('sha256', 'captcha');
+
+        $this->assertSame(30, $totp->getWindow('captcha'));
+        $this->assertSame(60, $totp->getStep('captcha'));
+        $this->assertSame(8, $totp->getLength('captcha'));
+        $this->assertSame('sha256', $totp->getAlgorithm('captcha'));
+
+        // A key identifier with nothing of its own, and no key identifier.
+        $this->assertSame(1, $totp->getWindow('login'));
+        $this->assertSame(30, $totp->getStep('login'));
+        $this->assertSame(6, $totp->getLength('login'));
+        $this->assertSame('sha1', $totp->getAlgorithm('login'));
+        $this->assertSame(1, $totp->getWindow());
+        $this->assertSame(30, $totp->getStep());
+        $this->assertSame(6, $totp->getLength());
+        $this->assertSame('sha1', $totp->getAlgorithm());
+    }
+
+    public function testSettingTheCommonValueLeavesTheOneOfAKeyAlone()
+    {
+        $totp = new Totp();
+        $totp->setWindow(30, 'captcha');
+        $totp->setWindow(5);
+
+        $this->assertSame(5, $totp->getWindow());
+        $this->assertSame(5, $totp->getWindow('login'));
+        $this->assertSame(30, $totp->getWindow('captcha'));
+    }
+
+    public function testACodeIsComputedAndValidatedWithTheSettingsOfItsKey()
+    {
+        // The same key under two identifiers: 'plain' keeps the common
+        // settings, 'tuned' has its own. Two other Totp, built with these
+        // settings as their common ones, say what each code has to be.
+        $totp = new Totp();
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'plain');
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'tuned');
+        $totp->setWindow(3, 'tuned');
+        $totp->setStep(300, 'tuned');
+        $totp->setLength(8, 'tuned');
+        $totp->setAlgorithm('sha256', 'tuned');
+
+        $tunedReference = new Totp(window: 3, step: 300, length: 8, algorithm: 'sha256');
+        $tunedReference->setKey('JBSWY3DPEHPK3PXP', 'reference');
+        $plainReference = new Totp();
+        $plainReference->setKey('JBSWY3DPEHPK3PXP', 'reference');
+
+        $now = 1800000000;
+
+        $this->assertSame(
+            $tunedReference->generate('param1', $now, 'reference'),
+            $totp->generate('param1', $now, 'tuned')
+        );
+        $this->assertSame(
+            $plainReference->generate('param1', $now, 'reference'),
+            $totp->generate('param1', $now, 'plain')
+        );
+
+        // 'tuned': three past steps of five minutes.
+        $tunedCode = $totp->generate(null, $now, 'tuned');
+        $this->assertTrue($totp->validate($tunedCode, null, $now + 900, 'tuned'));
+        $this->assertFalse($totp->validate($tunedCode, null, $now + 1200, 'tuned'));
+
+        // 'plain': one past step of thirty seconds.
+        $plainCode = $totp->generate(null, $now, 'plain');
+        $this->assertTrue($totp->validate($plainCode, null, $now + 30, 'plain'));
+        $this->assertFalse($totp->validate($plainCode, null, $now + 60, 'plain'));
+    }
+
+    public function testASettingOfAKeyIsRefusedLikeACommonOne()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Hash algorithm "md5" gives 16 bytes, a code needs 20.');
+
+        $this->totp->setAlgorithm('md5', 'captcha');
+    }
+
+    public function testTheCommonKeyIsUsedWhenNoIdentifierIsGiven()
+    {
+        // The same key as the common one and under an identifier, with the
+        // common settings: the two codes have to be the same.
+        $totp = new Totp();
+        $totp->setKey('JBSWY3DPEHPK3PXP');
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'named');
+        $now = 1800000000;
+
+        $code = $totp->generate(null, $now);
+
+        $this->assertSame($totp->generate(null, $now, 'named'), $code);
+        $this->assertSame($totp->generate('param1', $now, 'named'), $totp->generate('param1', $now));
+        $this->assertTrue($totp->validate($code, null, $now));
+        $this->assertTrue($totp->validate($code, null, $now + 30));
+        $this->assertFalse($totp->validate($code, null, $now + 60));
+    }
+
+    public function testAnIdentifierWithoutAKeyNeverBorrowsTheCommonOne()
+    {
+        $this->totp->setKey('JBSWY3DPEHPK3PXP');
+        $refusals = [];
+
+        try {
+            $this->totp->generate(keyIdentifier: 'unknown');
+        } catch (\InvalidArgumentException $exception) {
+            $refusals[] = $exception->getMessage();
+        }
+        try {
+            $this->totp->validate('123456', keyIdentifier: 'unknown');
+        } catch (\InvalidArgumentException $exception) {
+            $refusals[] = $exception->getMessage();
+        }
+
+        $this->assertSame(
+            [
+                'Key not found for identifier \'unknown\'',
+                'Key not found for identifier \'unknown\'',
+            ],
+            $refusals
+        );
+    }
+
+    public function testNoIdentifierWithoutACommonKeyIsRefused()
+    {
+        $this->totp->setKey('JBSWY3DPEHPK3PXP', 'named');
+        $refusals = [];
+
+        try {
+            $this->totp->generate();
+        } catch (\InvalidArgumentException $exception) {
+            $refusals[] = $exception->getMessage();
+        }
+        try {
+            $this->totp->validate('123456');
+        } catch (\InvalidArgumentException $exception) {
+            $refusals[] = $exception->getMessage();
+        }
+        try {
+            $this->totp->setKey('');
+        } catch (\InvalidArgumentException $exception) {
+            $refusals[] = $exception->getMessage();
+        }
+        try {
+            $this->totp->setKey('!!!!');
+        } catch (\InvalidArgumentException $exception) {
+            $refusals[] = $exception->getMessage();
+        }
+
+        $this->assertSame(
+            [
+                'Common key not found',
+                'Common key not found',
+                'Common key cannot be empty',
+                'Common key is not a valid Base32 string',
+            ],
+            $refusals
+        );
+    }
+
+    public function testSettersChain()
+    {
+        $totp = new Totp();
+        $chained = $totp
+            ->setKey('JBSWY3DPEHPK3PXP', 'captcha')
+            ->setWindow(30, 'captcha')
+            ->setStep(60, 'captcha')
+            ->setLength(8, 'captcha')
+            ->setAlgorithm('sha256', 'captcha');
+
+        $this->assertSame($totp, $chained);
+        $this->assertSame(30, $totp->getWindow('captcha'));
+        $this->assertSame(60, $totp->getStep('captcha'));
+        $this->assertSame(8, $totp->getLength('captcha'));
+        $this->assertSame('sha256', $totp->getAlgorithm('captcha'));
+        $this->assertSame(8, strlen($totp->generate(keyIdentifier: 'captcha')));
+    }
+
+    public function testAnArgumentOrderOfTheFormerSignatureIsRefused()
+    {
+        // setWindow('captcha', 30) was the order of the first draft: the
+        // identifier is not an int, it has to fail where it is written.
+        $this->expectException(\TypeError::class);
+
+        $this->totp->setWindow('captcha', 30);
+    }
+
     public function testAFiveMinuteCodeIsAMatterOfStepNotOfWindow()
     {
         // Five minutes of validity, three live codes — where a window of ten
-        // over a thirty-second step would keep twenty-one.
+        // over a thirty-second step would keep twelve.
         $totp = new Totp(window: 1, step: 300);
-        $totp->setKey('reset', 'JBSWY3DPEHPK3PXP');
+        $totp->setKey('JBSWY3DPEHPK3PXP', 'reset');
 
         $now = 1800000000;
-        $code = $totp->generate('reset', null, $now);
+        $code = $totp->generate(null, $now, 'reset');
 
-        $this->assertTrue($totp->validate('reset', $code, null, $now - 300));
-        $this->assertTrue($totp->validate('reset', $code, null, $now + 300));
-        $this->assertFalse($totp->validate('reset', $code, null, $now + 900));
+        $this->assertTrue($totp->validate($code, null, $now - 300, 'reset'));
+        $this->assertTrue($totp->validate($code, null, $now + 300, 'reset'));
+        $this->assertFalse($totp->validate($code, null, $now + 900, 'reset'));
     }
 
     /**
