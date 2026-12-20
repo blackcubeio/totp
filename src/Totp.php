@@ -42,24 +42,82 @@ class Totp
     private const MAX_LENGTH = 10;
 
     /**
-     * Storage for keys indexed by type
+     * The truncation of RFC 4226 section 5.3 reads four bytes from an offset of
+     * 0 to 15. A digest shorter than 20 bytes (md5 and the other 128-bit ones)
+     * does not always hold them.
+     */
+    private const MIN_DIGEST_BYTES = 20;
+
+    /**
+     * The steps accepted AFTER the current one, whatever the window: the code
+     * of the next step is what a clock running ahead produces. The window only
+     * reaches into the past.
+     */
+    private const FUTURE_STEPS = 1;
+
+    /**
+     * Common key: the one used when no key identifier is given. Null until set
+     */
+    private ?string $key = null;
+
+    /**
+     * Keys of the key identifiers
      *
      * @var array<string, string>
      */
     private array $keys = [];
 
     /**
+     * Windows of the key identifiers that do not use the common one
+     *
+     * @var array<string, int>
+     */
+    private array $windows = [];
+
+    /**
+     * Steps of the key identifiers that do not use the common one
+     *
+     * @var array<string, int>
+     */
+    private array $steps = [];
+
+    /**
+     * Lengths of the key identifiers that do not use the common one
+     *
+     * @var array<string, int>
+     */
+    private array $lengths = [];
+
+    /**
+     * Hash algorithms of the key identifiers that do not use the common one
+     *
+     * @var array<string, string>
+     */
+    private array $algorithms = [];
+
+    /**
      * Constructor
      *
-     * The window follows RFC 6238 section 5.2: one step of tolerance on each
-     * side, no more. A code that has to stay valid longer is a matter of STEP,
-     * not of window - five minutes is step 300 and window 1, which keeps three
-     * codes alive where a window of ten would keep twenty-one.
+     * The four settings given here are the COMMON ones: every key identifier
+     * uses them, unless a setter gave it its own - setWindow(10, 'login')
+     * changes the window of 'login' and of nothing else. A getter called with
+     * a key identifier answers its own setting, or the common one; called with
+     * none, the common one.
      *
-     * @param int $window Steps accepted before and after the current one
-     * @param int $step Time interval in seconds (30s by default)
-     * @param int $length TOTP code length (6 digits by default)
-     * @param string $algorithm Hash algorithm ('sha1' by default)
+     * The window is the number of PAST steps accepted with the current one. A
+     * code stays valid from window x step to (window + 1) x step seconds,
+     * depending on where in its step it was generated. One step ahead is
+     * accepted too, never more, for a clock running ahead: window + 2 codes
+     * are valid at any time.
+     *
+     * A code that has to stay valid longer is a longer step or a wider window.
+     * Fifteen minutes is step 900 and window 1 (15 to 30 minutes, three codes)
+     * or step 30 and window 30 (15 minutes to 15 minutes 30, thirty-two codes).
+     *
+     * @param int $window Common window: past steps accepted with the current one
+     * @param int $step Common time interval in seconds (30s by default)
+     * @param int $length Common TOTP code length (6 digits by default)
+     * @param string $algorithm Common hash algorithm ('sha1' by default)
      * @throws InvalidArgumentException When a setting is out of range
      */
     public function __construct(
@@ -77,32 +135,56 @@ class Totp
     /**
      * Set the time window for validation
      *
-     * @param int $window Number of time steps to check before and after current time
-     * @return void
+     * @param int $window Number of past time steps accepted with the current one
+     * @param string|null $keyIdentifier Key identifier the window is for, null for the common window
+     * @return static
      * @throws InvalidArgumentException When the window is negative
      */
-    public function setWindow(int $window): void
+    public function setWindow(int $window, ?string $keyIdentifier = null): static
     {
         if ($window < 0) {
-            // A negative window makes the validation loop empty: validate()
-            // would answer false to every token, including the ones it has
-            // just produced, and lock the account without saying a word.
+            // A negative window leaves the current step out of the validation
+            // loop: validate() would answer false to the tokens it has just
+            // produced, and lock the account without saying a word.
             throw new InvalidArgumentException(
                 sprintf('Window cannot be negative, got %d.', $window)
             );
         }
 
-        $this->window = $window;
+        if ($keyIdentifier === null) {
+            $this->window = $window;
+        } else {
+            $this->windows[$keyIdentifier] = $window;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Get the time window for validation
+     *
+     * @param string|null $keyIdentifier Key identifier, null for the common window
+     * @return int Window of the key identifier, the common one when it has none of its own
+     */
+    public function getWindow(?string $keyIdentifier = null): int
+    {
+        $window = $this->window;
+        if ($keyIdentifier !== null && isset($this->windows[$keyIdentifier]) === true) {
+            $window = $this->windows[$keyIdentifier];
+        }
+
+        return $window;
     }
 
     /**
      * Set the time step interval
      *
      * @param int $step Time interval in seconds
-     * @return void
+     * @param string|null $keyIdentifier Key identifier the step is for, null for the common step
+     * @return static
      * @throws InvalidArgumentException When the step is below one second
      */
-    public function setStep(int $step): void
+    public function setStep(int $step, ?string $keyIdentifier = null): static
     {
         if ($step < 1) {
             throw new InvalidArgumentException(
@@ -110,17 +192,40 @@ class Totp
             );
         }
 
-        $this->step = $step;
+        if ($keyIdentifier === null) {
+            $this->step = $step;
+        } else {
+            $this->steps[$keyIdentifier] = $step;
+        }
+
+        return $this;
+    }
+
+    /**
+     * Get the time step interval
+     *
+     * @param string|null $keyIdentifier Key identifier, null for the common step
+     * @return int Step of the key identifier, the common one when it has none of its own
+     */
+    public function getStep(?string $keyIdentifier = null): int
+    {
+        $step = $this->step;
+        if ($keyIdentifier !== null && isset($this->steps[$keyIdentifier]) === true) {
+            $step = $this->steps[$keyIdentifier];
+        }
+
+        return $step;
     }
 
     /**
      * Set the length of generated TOTP codes
      *
      * @param int $length Number of digits in the TOTP code
-     * @return void
+     * @param string|null $keyIdentifier Key identifier the length is for, null for the common length
+     * @return static
      * @throws InvalidArgumentException When the length is out of the usable range
      */
-    public function setLength(int $length): void
+    public function setLength(int $length, ?string $keyIdentifier = null): static
     {
         if ($length < self::MIN_LENGTH || $length > self::MAX_LENGTH) {
             throw new InvalidArgumentException(sprintf(
@@ -131,26 +236,45 @@ class Totp
             ));
         }
 
-        $this->length = $length;
+        if ($keyIdentifier === null) {
+            $this->length = $length;
+        } else {
+            $this->lengths[$keyIdentifier] = $length;
+        }
+
+        return $this;
     }
 
     /**
      * Get the length of generated TOTP codes
      *
-     * @return int Number of digits in the TOTP code
+     * @param string|null $keyIdentifier Key identifier, null for the common length
+     * @return int Length of the key identifier, the common one when it has none of its own
      */
-    public function getLength(): int
+    public function getLength(?string $keyIdentifier = null): int
     {
-        return $this->length;
+        $length = $this->length;
+        if ($keyIdentifier !== null && isset($this->lengths[$keyIdentifier]) === true) {
+            $length = $this->lengths[$keyIdentifier];
+        }
+
+        return $length;
     }
 
     /**
      * Set the hash algorithm
      *
+     * The algorithm is tried HERE rather than when a code is computed. md5 used
+     * to be accepted: its digest is 16 bytes, and when the offset of the
+     * truncation fell past the twelfth one the code was computed with bytes that
+     * are not there - a warning, and a wrong code.
+     *
      * @param string $algorithm Hash algorithm (e.g., 'sha1', 'sha256', 'sha512')
-     * @return void
+     * @param string|null $keyIdentifier Key identifier the algorithm is for, null for the common algorithm
+     * @return static
+     * @throws InvalidArgumentException When the algorithm is unknown, or its digest too short for a code
      */
-    public function setAlgorithm(string $algorithm): void
+    public function setAlgorithm(string $algorithm, ?string $keyIdentifier = null): static
     {
         if (in_array($algorithm, hash_hmac_algos(), true) === false) {
             throw new InvalidArgumentException(
@@ -158,83 +282,135 @@ class Totp
             );
         }
 
-        $this->algorithm = $algorithm;
+        $digestBytes = strlen(hash_hmac($algorithm, '', '', true));
+        if ($digestBytes < self::MIN_DIGEST_BYTES) {
+            throw new InvalidArgumentException(sprintf(
+                'Hash algorithm "%s" gives %d bytes, a code needs %d.',
+                $algorithm,
+                $digestBytes,
+                self::MIN_DIGEST_BYTES
+            ));
+        }
+
+        if ($keyIdentifier === null) {
+            $this->algorithm = $algorithm;
+        } else {
+            $this->algorithms[$keyIdentifier] = $algorithm;
+        }
+
+        return $this;
     }
 
     /**
-     * Set a key for a specific identifier
+     * Get the hash algorithm
+     *
+     * @param string|null $keyIdentifier Key identifier, null for the common algorithm
+     * @return string Algorithm of the key identifier, the common one when it has none of its own
+     */
+    public function getAlgorithm(?string $keyIdentifier = null): string
+    {
+        $algorithm = $this->algorithm;
+        if ($keyIdentifier !== null && isset($this->algorithms[$keyIdentifier]) === true) {
+            $algorithm = $this->algorithms[$keyIdentifier];
+        }
+
+        return $algorithm;
+    }
+
+    /**
+     * Set the common key, or the key of an identifier
      *
      * The key is checked HERE rather than when it is used. A key that holds no
      * Base32 character at all used to decode to zero byte, and two accounts
      * carrying such a key produced the SAME code - the empty key. The mistake
      * has to surface where it is made.
      *
-     * @param string $keyIdentifier Key identifier
+     * The common key is the one generate() and validate() use when they are
+     * given no identifier. It is NOT a fallback: an identifier that has no key
+     * of its own throws, it never borrows the common one.
+     *
      * @param string $key Base32 encoded key
-     * @return void
+     * @param string|null $keyIdentifier Key identifier the key is for, null for the common key
+     * @return static
      * @throws InvalidArgumentException When the key is empty or not Base32
      */
-    public function setKey(string $keyIdentifier, string $key): void
+    public function setKey(string $key, ?string $keyIdentifier = null): static
     {
         $normalized = $this->normalizeBase32($key);
+        $keyLabel = 'Common key';
+        if ($keyIdentifier !== null) {
+            $keyLabel = sprintf("Key for identifier '%s'", $keyIdentifier);
+        }
 
         if ($normalized === '') {
-            throw new InvalidArgumentException(
-                sprintf("Key for identifier '%s' cannot be empty", $keyIdentifier)
-            );
+            throw new InvalidArgumentException($keyLabel . ' cannot be empty');
         }
 
         if (preg_match('/^[A-Z2-7]+$/', $normalized) !== 1) {
-            throw new InvalidArgumentException(
-                sprintf("Key for identifier '%s' is not a valid Base32 string", $keyIdentifier)
-            );
+            throw new InvalidArgumentException($keyLabel . ' is not a valid Base32 string');
         }
 
-        $this->keys[$keyIdentifier] = $normalized;
+        if ($keyIdentifier === null) {
+            $this->key = $normalized;
+        } else {
+            $this->keys[$keyIdentifier] = $normalized;
+        }
+
+        return $this;
     }
 
     /**
      * Generate a TOTP code
      *
-     * @param string $keyIdentifier Key identifier to use for generation
      * @param string|null $derivationParam Optional parameter for key derivation
+     * @param int|null $timestamp Optional Unix timestamp in seconds
+     * @param string|null $keyIdentifier Key identifier to use for generation, null for the common key
      * @return string Generated TOTP code
-     * @throws InvalidArgumentException When key type is not found
+     * @throws InvalidArgumentException When the identifier has no key, or when no common key is set
      */
     public function generate(
-        string $keyIdentifier,
         ?string $derivationParam = null,
-        ?int $timestamp = null
+        ?int $timestamp = null,
+        ?string $keyIdentifier = null
     ): string {
+        $algorithm = $this->getAlgorithm($keyIdentifier);
         $key = $this->getCompositeKey($keyIdentifier, $derivationParam);
-        $counter = $this->getCounter($timestamp);
-        return $this->generateTOTP($key, $counter, $this->length);
+        $counter = $this->getCounter($timestamp, $this->getStep($keyIdentifier));
+
+        return $this->generateTOTP($key, $counter, $this->getLength($keyIdentifier), $algorithm);
     }
 
     /**
      * Validate a TOTP token
      *
-     * @param string $keyIdentifier Key identifier to use for validation
+     * The token is accepted when it is the code of the current step, of one of
+     * the `window` steps before it, or of the step after it.
+     *
      * @param string $token TOTP token to validate
      * @param string|null $derivationParam Optional parameter for key derivation
+     * @param int|null $timestamp Optional Unix timestamp in seconds
+     * @param string|null $keyIdentifier Key identifier to use for validation, null for the common key
      * @return bool True if token is valid, false otherwise
-     * @throws InvalidArgumentException When key identifier is not found
+     * @throws InvalidArgumentException When the identifier has no key, or when no common key is set
      */
     public function validate(
-        string $keyIdentifier,
         string $token,
         ?string $derivationParam = null,
-        ?int $timestamp = null
+        ?int $timestamp = null,
+        ?string $keyIdentifier = null
     ): bool {
+        $algorithm = $this->getAlgorithm($keyIdentifier);
+        $length = $this->getLength($keyIdentifier);
+        $window = $this->getWindow($keyIdentifier);
         $key = $this->getCompositeKey($keyIdentifier, $derivationParam);
-        $currentCounter = $this->getCounter($timestamp);
+        $currentCounter = $this->getCounter($timestamp, $this->getStep($keyIdentifier));
         $valid = false;
 
-        // The whole window is walked even once a match is found, and each
+        // Every accepted step is walked even once a match is found, and each
         // candidate is compared with hash_equals: neither the answer nor the
-        // time taken to reach it tells where in the window the token sat.
-        for ($i = -$this->window; $i <= $this->window; $i++) {
-            $candidate = $this->generateTOTP($key, $currentCounter + $i, $this->length);
+        // time taken to reach it tells which step the token sat in.
+        for ($stepOffset = -$window; $stepOffset <= self::FUTURE_STEPS; $stepOffset++) {
+            $candidate = $this->generateTOTP($key, $currentCounter + $stepOffset, $length, $algorithm);
             if (hash_equals($candidate, $token) === true) {
                 $valid = true;
             }
@@ -257,23 +433,32 @@ class Totp
     /**
      * Get the composite key for TOTP generation
      *
-     * @param string $keyIdentifier Key identifier
+     * @param string|null $keyIdentifier Key identifier, null for the common key
      * @param string|null $derivationParam Optional derivation parameter
      * @return string Binary key data
-     * @throws InvalidArgumentException When key identifier is not found
+     * @throws InvalidArgumentException When the identifier has no key, or when no common key is set
      */
-    private function getCompositeKey(string $keyIdentifier, ?string $derivationParam = null): string
+    private function getCompositeKey(?string $keyIdentifier, ?string $derivationParam = null): string
     {
-        if (isset($this->keys[$keyIdentifier]) === false) {
+        if ($keyIdentifier === null && $this->key === null) {
+            throw new InvalidArgumentException('Common key not found');
+        }
+
+        if ($keyIdentifier !== null && isset($this->keys[$keyIdentifier]) === false) {
             throw new InvalidArgumentException(
                 sprintf("Key not found for identifier '%s'", $keyIdentifier)
             );
         }
 
-        $key = $this->decodeBase32($this->keys[$keyIdentifier]);
+        $encodedKey = $this->key;
+        if ($keyIdentifier !== null) {
+            $encodedKey = $this->keys[$keyIdentifier];
+        }
+
+        $key = $this->decodeBase32($encodedKey);
 
         if ($derivationParam !== null) {
-            $key = hash_hmac($this->algorithm, $derivationParam, $key, true);
+            $key = hash_hmac($this->getAlgorithm($keyIdentifier), $derivationParam, $key, true);
         }
 
         return $key;
@@ -288,15 +473,16 @@ class Totp
      * caller. Nothing outside this class ever passed it.
      *
      * @param int|null $timestamp Optional Unix timestamp in seconds
+     * @param int $step Time interval in seconds of the key identifier
      * @return int Time counter based on step interval
      */
-    private function getCounter(?int $timestamp = null): int
+    private function getCounter(?int $timestamp, int $step): int
     {
         if ($timestamp === null) {
             $timestamp = time();
         }
 
-        return (int) floor($timestamp / $this->step);
+        return (int) floor($timestamp / $step);
     }
 
     /**
@@ -305,15 +491,16 @@ class Totp
      * @param string $key Binary key data
      * @param int $counter Time counter
      * @param int $digits Number of digits in output
+     * @param string $algorithm Hash algorithm of the key identifier
      * @return string TOTP code padded with leading zeros
      */
-    private function generateTOTP(string $key, int $counter, int $digits): string
+    private function generateTOTP(string $key, int $counter, int $digits, string $algorithm): string
     {
         // Convert counter to bytes (big endian 8 bytes)
         $counterBuffer = pack('J', $counter);
 
         // Calculate HMAC hash
-        $hmacResult = hash_hmac($this->algorithm, $counterBuffer, $key, true);
+        $hmacResult = hash_hmac($algorithm, $counterBuffer, $key, true);
 
         // Extract value based on the last nibble
         $offset = ord($hmacResult[strlen($hmacResult) - 1]) & 0xf;

@@ -1,9 +1,15 @@
 {
     "name": "blackcube/totp",
-    "description": "Totp implementation for PHP",
+    "description": "Time-based one-time passwords of RFC 6238 for PHP, with named keys and key derivation",
     "keywords": ["totp", "2fa", "2-factor authentication", "google authenticator", "authy", "security"],
     "type" : "library",
     "license": "BSD-3-Clause",
+    "readme": "README.md",
+    "homepage": "https://github.com/blackcubeio/totp",
+    "support": {
+        "issues": "https://github.com/blackcubeio/totp/issues",
+        "source": "https://github.com/blackcubeio/totp"
+    },
     "authors": [
         {
             "name": "Philippe Gaultier",
@@ -11,7 +17,7 @@
         }
     ],
     "require": {
-        "php": "^8.4",
+        "php": "^8.2",
         "ext-mbstring": "*"
     },
     "require-dev": {
@@ -26,6 +32,11 @@
             "tests\\": "tests/",
             "tests\\_generated\\": "tests/_support/_generated/",
             "tests\\Helper\\": "tests/_support/Helper/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-devel": "3.x-dev"
         }
     }
 }
