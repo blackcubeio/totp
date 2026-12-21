@@ -1,4 +1,4 @@
-actor: TotpTester
+actor: UnitTester
 modules:
     enabled:
         - Asserts

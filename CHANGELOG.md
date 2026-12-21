@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The tests follow the layout of the other Blackcube packages: Codeception ^5.3, `tests/Unit/TotpCest.php`,
+  namespace `Blackcube\Totp\Tests`; the composer configuration sorts the packages and targets PHP 8.2.
+
 ## [3.0.0] - 2026-12-20
 
 Breaking: the value comes first and the key identifier last, in every method.

@@ -6,7 +6,7 @@ The package does not extend by configuration: it has one class, four settings an
 
 In this order:
 
-1. Change `src/Totp.php` and add the tests of the new case to `tests/totp/TotpTest.php`.
+1. Change `src/Totp.php` and add the tests of the new case to `tests/Unit/TotpCest.php`.
 2. Run `./vendor/bin/codecept run`: the RFC vectors stay green.
 3. Take the codes of the new case from this class: they become new entries of `PHP_VECTORS` in the Node.js port (`src/totp.spec.ts` of `@blackcube/totp`), changed the same way.
 4. Document it in the page of `docs/` and the part of `llm-doc/` it belongs to, in `README.md` if the table of topics changes, and in `CHANGELOG.md`.
