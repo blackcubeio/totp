@@ -23,7 +23,7 @@
 - Every setter returns `static`: the calls chain.
 - Timestamps are in SECONDS (`src/Totp.php:479-486`), as `time()`.
 - A code is a string of `length` digits, padded with zeros (`src/Totp.php:518`): compare it as a string, never as an integer.
-- Codes must stay identical to the Node.js port: a change of the algorithm is checked against the vectors of RFC 6238 (`tests/totp/TotpTest.php`) and replayed in the port.
+- Codes must stay identical to the Node.js port: a change of the algorithm is checked against the vectors of RFC 6238 (`tests/Unit/TotpCest.php`) and replayed in the port.
 
 ## Parts
 

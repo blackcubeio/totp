@@ -1,25 +1,21 @@
-namespace: tests
-actor: Tester
-paths:
-  tests: tests
-  log: tests/_output
-  data: tests/_data
-  output: tests/_output
-  support: tests/_support
-  helpers: tests/_support/Helper
+namespace: Blackcube\Totp\Tests
+support_namespace: Support
 bootstrap: _bootstrap.php
+paths:
+    tests: tests
+    output: tests/_output
+    data: tests/Support/Data
+    support: tests/Support
+actor_suffix: Tester
+extensions:
+    enabled:
+        - Codeception\Extension\RunFailed
 settings:
-  memory_limit: 1024M
-  log: true
-  colors: false
+    memory_limit: 1024M
 coverage:
-  enabled: true
-  include:
-  - src/*
-  exclude:
-  - src/migrations/*
-  - console/*
-config:
-  # the entry script URL (with host info) for functional and acceptance tests
-  # PLEASE ADJUST IT TO THE ACTUAL ENTRY SCRIPT URL
-  test_entry_url: http://localhost/index.php
+    enabled: true
+    include:
+        - src/*
+    exclude:
+        - tests/*
+        - vendor/*
